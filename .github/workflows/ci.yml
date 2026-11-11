@@ -1,0 +1,25 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check app tests
+      - name: Security properties (OBO, scopes, rate limits, human-in-the-loop)
+        run: pytest -q
+      - name: Shell scripts
+        run: shellcheck -S warning deploy.sh destroy.sh scripts/*.sh
+      - name: Container builds
+        run: docker build -t numbat:ci .

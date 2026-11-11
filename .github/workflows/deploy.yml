@@ -1,0 +1,30 @@
+name: deploy
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write   # GitHub OIDC token -> Workload Identity Federation (no service account keys)
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment: sandbox
+    steps:
+      - uses: actions/checkout@v5
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Deploy
+        env:
+          TAG: ${{ github.sha }}
+          BILLING_ACCOUNT: ${{ vars.GCP_BILLING_ACCOUNT }}
+        run: ./deploy.sh "${{ vars.GCP_PROJECT_ID }}"

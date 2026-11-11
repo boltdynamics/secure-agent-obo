@@ -1,0 +1,21 @@
+[project]
+name = "secure-agent-obo"
+version = "0.1.0"
+description = "Workshop: a secure, governed AI agent on Google Cloud that acts on behalf of the user"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["B008", "B904", "E501"]  # FastAPI idioms; inline HTML templates
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "conftest"]
