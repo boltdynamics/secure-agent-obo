@@ -1,0 +1,56 @@
+# Instructions for coding agents (Antigravity, Gemini CLI, Claude Code and others)
+
+This repo is a workshop: **Numbat Bank**, a fictional bank whose AI assistant acts on behalf of the
+signed-in customer. People open it in Cloud Shell and ask you to deploy it into their own Google Cloud
+project.
+
+## Deploying
+
+Everything needed is preinstalled in Cloud Shell (`gcloud`, `bq`, `docker`, `git`, `openssl`, `curl`).
+**Do not install Terraform, Python packages or anything else to deploy.**
+
+1. Check the user is signed in: `gcloud auth list`. If no account is active, ask the user to run
+   `gcloud auth login --update-adc` themselves in the terminal (it needs a browser sign-in).
+2. Confirm which project to use. Ask the user for the project ID if it isn't obvious; do not guess.
+   Check billing is enabled: `gcloud billing projects describe PROJECT_ID`.
+3. Run the deploy, and stream its output to the user:
+
+   ```bash
+   ./deploy.sh PROJECT_ID
+   ```
+
+   It takes about 6 to 8 minutes and is safe to re-run. It prints the web app URL at the end.
+4. Give the user the **Web app** URL and the demo logins:
+   `alice / alice-demo`, `bob / bob-demo`, `carol / carol-demo`.
+
+Options are environment variables, for example `REGION=us-central1 ./deploy.sh PROJECT_ID`,
+`MODEL=gemini-2.5-flash` if Gemini reports the model is not found, or `MODEL_ARMOR_LOCATION=off`.
+See the header of `deploy.sh` for the full list.
+
+## Rules
+
+- Explain what a command will do before you run it. `deploy.sh` enables APIs, creates service accounts,
+  secrets, a Firestore database and Cloud Run services in the user's project.
+- Never run `./destroy.sh` unless the user explicitly asks. It deletes everything and asks for the
+  project ID to confirm.
+- Do not change IAM, secrets or security settings outside what `deploy.sh` does. The "shared admin
+  credential" mode is deliberately unsafe for teaching; it is turned off with
+  `ENABLE_UNSAFE_DEMO=false ./deploy.sh PROJECT_ID`.
+- Do not edit the code to make an attack in the workshop "work" or "fail". The point is to show what the
+  architecture allows.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `Billing is not enabled` | Link a billing account or workshop credits to the project |
+| Deploy step retries, then fails on IAM | Wait a minute and re-run `./deploy.sh`; new service accounts take time to propagate |
+| `allUsers` / domain restricted sharing error | The project's organisation blocks public Cloud Run; use a personal project |
+| Chat returns `404 model not found` | `MODEL=gemini-2.5-flash ./deploy.sh PROJECT_ID` |
+| Docker errors | `USE_CLOUD_BUILD=true ./deploy.sh PROJECT_ID` builds with Cloud Build instead |
+| Chat returns `503 kill_switch` | `./scripts/kill-switch.sh off` |
+
+## Working on the code
+
+`pip install -r requirements-dev.txt && pytest -q` runs the security tests with a scripted model (no cloud
+access needed). `./scripts/dev.sh` runs all four services on localhost.

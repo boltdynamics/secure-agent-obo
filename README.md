@@ -44,7 +44,27 @@ Sequence diagrams: [OBO token exchange](docs/obo-sequence.png) and [shared admin
 
 ## Deploy into your own project (Cloud Shell)
 
-You need a project with billing enabled where you are Owner.
+You need a project with billing enabled where you are Owner. Nothing to install: Cloud Shell already has
+`gcloud`, `bq`, `docker` and `git`, and the deploy uses gcloud only (no Terraform).
+
+[![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https%3A%2F%2Fgithub.com%2Fboltdynamics%2Fsecure-agent-obo&cloudshell_git_branch=main&cloudshell_tutorial=docs%2Fcloudshell-tutorial.md&show=ide%2Cterminal)
+
+The button clones this repo into Cloud Shell and opens a step-by-step panel. Because this is not a
+Google-owned repo, Cloud Shell opens a **temporary** session without your credentials, so `deploy.sh`
+asks you to sign in (`gcloud auth login --update-adc`) on first run.
+
+Then either run it yourself:
+
+```bash
+./deploy.sh YOUR_PROJECT_ID
+```
+
+or open **Antigravity** in the Cloud Shell Editor and ask it to *"Read AGENTS.md, then deploy this app to
+my Google Cloud project YOUR_PROJECT_ID. Explain each step before you run it."* `AGENTS.md` (also linked
+as `GEMINI.md`) tells coding agents how to deploy safely.
+
+Prefer to keep your normal Cloud Shell (with your credentials and files)? Open Cloud Shell from the
+console and clone instead:
 
 ```bash
 git clone https://github.com/boltdynamics/secure-agent-obo.git && cd secure-agent-obo

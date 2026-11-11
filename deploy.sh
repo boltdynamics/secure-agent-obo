@@ -39,8 +39,25 @@ bold() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 ok()   { printf '    \033[32m✓\033[0m %s\n' "$*"; }
 die()  { printf '\033[31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
-[[ -n "$PROJECT_ID" ]] || die "No project. Run: ./deploy.sh <project-id>"
+# ------------------------------------------------------------------ 0. Preflight
+# "Open in Cloud Shell" on a non-Google repo starts a temporary Cloud Shell with no credentials,
+# so sign in first if needed. --update-adc also gives tools such as Antigravity the same login.
+if [[ -z "$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null)" ]]; then
+  [[ -t 0 ]] || die "gcloud is not signed in. Run: gcloud auth login --update-adc"
+  echo "gcloud is not signed in (normal after 'Open in Cloud Shell'). Opening sign-in..."
+  gcloud auth login --update-adc
+fi
+if [[ -z "$PROJECT_ID" ]]; then
+  [[ -t 0 ]] || die "No project. Run: ./deploy.sh <project-id>"
+  echo "Your projects:"; gcloud projects list --format='table(projectId,name)' --limit=20
+  read -r -p "Project ID to deploy into: " PROJECT_ID
+  [[ -n "$PROJECT_ID" ]] || die "No project. Run: ./deploy.sh <project-id>"
+fi
+for tool in gcloud bq openssl curl; do command -v "$tool" >/dev/null || die "$tool is missing (it is preinstalled in Cloud Shell)"; done
 gcloud config set project "$PROJECT_ID" >/dev/null 2>&1
+if [[ "$(gcloud billing projects describe "$PROJECT_ID" --format='value(billingEnabled)' 2>/dev/null)" == "False" ]]; then
+  die "Billing is not enabled on $PROJECT_ID. Link a billing account (or your workshop credits) first."
+fi
 PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')" \
   || die "Can't read project $PROJECT_ID. Is billing enabled and are you an Owner?"
 
