@@ -11,7 +11,10 @@ Everything needed is preinstalled in Cloud Shell (`gcloud`, `bq`, `docker`, `git
 
 1. Check the user is signed in: `gcloud auth list`. If no account is active, ask the user to run
    `gcloud auth login --update-adc` themselves in the terminal (it needs a browser sign-in).
-2. Confirm which project to use. Ask the user for the project ID if it isn't obvious; do not guess.
+2. Use the project ID the user gives you in their prompt, and always pass it explicitly
+   (`./deploy.sh PROJECT_ID`). Don't rely on `gcloud config get-value project`: your shell may not share
+   the Cloud Shell terminal's gcloud settings, so it can show `(unset)` even when the user has set it.
+   If the user didn't give an ID, ask for it; do not guess.
    Check billing is enabled: `gcloud billing projects describe PROJECT_ID`.
 3. Run the deploy, and stream its output to the user:
 
