@@ -14,7 +14,10 @@ Everything needed is preinstalled in Cloud Shell (`gcloud`, `bq`, `docker`, `git
 2. Use the project ID the user gives you in their prompt, and always pass it explicitly
    (`./deploy.sh PROJECT_ID`). Don't rely on `gcloud config get-value project`: your shell may not share
    the Cloud Shell terminal's gcloud settings, so it can show `(unset)` even when the user has set it.
-   If the user didn't give an ID, ask for it; do not guess.
+   If the user didn't give an ID, use `$CLOUDSDK_CORE_PROJECT` (or `$PROJECT_ID`) when it is set, and
+   say which one you're using. Otherwise ask; do not guess. If gcloud calls fail with auth errors, ask
+   the user to run the Cloud Shell exports from the codelab (`AGY_ADC_AUTH=true`,
+   `CLOUDSDK_CORE_PROJECT`, `GOOGLE_CLOUD_QUOTA_PROJECT`) and start a new chat.
    Check billing is enabled: `gcloud billing projects describe PROJECT_ID`.
 3. Run the deploy, and stream its output to the user:
 
