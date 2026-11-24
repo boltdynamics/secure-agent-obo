@@ -41,7 +41,7 @@ def _start(module: str, port: int, signing_pem: str):
     )
     for _ in range(100):
         try:
-            if httpx.get(f"http://127.0.0.1:{port}/healthz", timeout=0.5).status_code == 200:
+            if httpx.get(f"http://127.0.0.1:{port}/health", timeout=0.5).status_code == 200:
                 return proc
         except httpx.HTTPError:
             time.sleep(0.1)

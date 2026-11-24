@@ -7,7 +7,8 @@ protected banking API **on behalf of** the signed-in customer, using OAuth 2.0 T
 The same agent can be flipped to the shortcut many teams take, a **shared admin credential**, so you
 can watch the same prompts leak another customer's data and move their money.
 
-Step-by-step guide: see the companion codelab repo `secure-agent-obo-codelabs`.
+Step-by-step guide: the [hands-on codelab](https://boltdynamics.github.io/secure-agent-obo-codelabs/)
+([source](https://github.com/boltdynamics/secure-agent-obo-codelabs)).
 
 ![Architecture](docs/architecture.png)
 
@@ -49,9 +50,10 @@ You need a project with billing enabled where you are Owner. Nothing to install:
 
 [![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https%3A%2F%2Fgithub.com%2Fboltdynamics%2Fsecure-agent-obo&cloudshell_git_branch=main&cloudshell_tutorial=docs%2Fcloudshell-tutorial.md&show=ide%2Cterminal)
 
-The button clones this repo into Cloud Shell and opens a step-by-step panel. Because this is not a
-Google-owned repo, Cloud Shell opens a **temporary** session without your credentials, so `deploy.sh`
-asks you to sign in (`gcloud auth login --update-adc`) on first run.
+The button clones this repo into Cloud Shell and opens a step-by-step panel. Cloud Shell warns that the
+repo isn't maintained by Google: tick **Trust repo**, click **Confirm**, then **Authorize** when asked. That
+gives you your normal, signed-in Cloud Shell. If you don't trust it, the session is temporary and has no
+credentials, so `deploy.sh` asks you to sign in (`gcloud auth login --update-adc`).
 
 Then either run it yourself:
 
@@ -74,8 +76,8 @@ git clone https://github.com/boltdynamics/secure-agent-obo.git && cd secure-agen
 Takes roughly 6 to 8 minutes. It prints the web app URL at the end. Logins: `alice / alice-demo`,
 `bob / bob-demo`, `carol / carol-demo`.
 
-Options (environment variables): `REGION` (default `australia-southeast1`), `MODEL` (default
-`gemini-3.5-flash`), `MODEL_ARMOR_LOCATION` (default `asia-southeast1`, `off` to skip),
+Options (environment variables): `REGION` (default `us-central1`), `MODEL` (default
+`gemini-3.5-flash`), `MODEL_ARMOR_LOCATION` (default `us-central1`, `off` to skip),
 `ENABLE_UNSAFE_DEMO` (default `true`), `BILLING_ACCOUNT` + `BUDGET_AMOUNT` to create a real budget.
 
 Clean up afterwards:

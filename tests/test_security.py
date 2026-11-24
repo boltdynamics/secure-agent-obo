@@ -114,3 +114,13 @@ def test_forged_token_rejected():
     forged = jwt.encode({"sub": "alice", "aud": "numbat-bank-api", "iss": AUTH, "scope": "bank:admin",
                          "exp": 9999999999, "iat": 1}, "secret", algorithm="HS256")
     assert bank("/v1/customers", forged).status_code == 401
+
+
+def test_audit_fields_have_stable_types():
+    """Mixed types break the BigQuery log sink (table_invalid_schema)."""
+    from app.common.audit import _normalise
+
+    rec = _normalise({"scope": ["a", "b"], "act": {"sub": "numbat-agent"}, "results": [403, "no_token"], "ids": {"z", "y"}})
+    assert rec["scope"] == "a b"
+    assert rec["results"] == ["403", "no_token"] and rec["ids"] == ["y", "z"]
+    assert rec["act"] == {"sub": "numbat-agent"}

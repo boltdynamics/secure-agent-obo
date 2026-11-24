@@ -52,8 +52,25 @@
 
   // ------------------------------------------------------------ UI helpers
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  // Minimal, safe Markdown for model replies: **bold**, `code`, and "* " / "- " bullets.
+  // Builds DOM nodes (never innerHTML), so model output can't inject markup.
+  function renderMarkdown(parent, text) {
+    const lines = String(text).replace(/\r/g, "").split("\n");
+    lines.forEach((line, i) => {
+      const bullet = line.match(/^\s*[*-]\s+(.*)$/);
+      if (bullet) { parent.append("\u2022 "); line = bullet[1]; }
+      for (const part of line.split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+        if (!part) continue;
+        if (part.startsWith("**") && part.endsWith("**") && part.length > 4) parent.append(el("b", null, part.slice(2, -2)));
+        else if (part.startsWith("`") && part.endsWith("`") && part.length > 2) parent.append(el("code", null, part.slice(1, -1)));
+        else parent.append(part);
+      }
+      if (i < lines.length - 1) parent.append("\n");
+    });
+  }
   function addMsg(kind, text, meta) {
-    const m = el("div", `msg ${kind}${kind === "bot" && mode === "admin" ? " admin" : ""}`, text);
+    const m = el("div", `msg ${kind}${kind === "bot" && mode === "admin" ? " admin" : ""}`);
+    if (kind === "bot") renderMarkdown(m, text); else m.textContent = text;
     if (meta) m.append(el("span", "meta", meta));
     $("messages").append(m); $("messages").scrollTop = 1e9; return m;
   }
@@ -76,10 +93,11 @@
     for (const c of checks || []) {
       const li = el("li"); li.append(el("span", null, c.check.replaceAll("_", " ")));
       const r = String(c.result);
-      const cls = r === "pass" ? "" : r === "disabled" ? "off" : r.startsWith("error") ? "warn" : "bad";
+      const cls = r === "pass" ? "" : r === "disabled" ? "off" : (r.startsWith("error") || r.startsWith("flagged")) ? "warn" : "bad";
       let label = r;
       if (c.check === "rate_limit") label = `${c.remaining}/${c.limit} left`;
       if (c.check === "token_budget") label = `${c.remaining.toLocaleString()} tokens left`;
+      if (c.check.startsWith("model_armor") && c.filters?.length) label = `${r}: ${c.filters.join(", ")}`;
       li.append(el("span", `pill ${cls}`, label)); ul.append(li);
     }
   }
@@ -147,14 +165,16 @@
     typing?.classList.add("typing");
     let r;
     try {
-      r = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text, session_id: sessionId, credential_mode: mode }) });
+      r = await api("/api/chat", { method: "POST", body: JSON.stringify({
+        message: text, session_id: sessionId, credential_mode: mode, relax_model_armor: $("relax").checked }) });
     } catch (e) { typing?.remove(); alertSys(`Network error: ${e.message}`); return 0; }
     typing?.remove();
     const b = await r.json().catch(() => ({}));
     if (r.status === 401) { alertSys("Your session expired. Sign in again."); setTimeout(logout, 1500); return r.status; }
     if (!r.ok) { if (!quiet) alertSys(`${r.status} ${b.error || ""}: ${b.message || b.detail || "request failed"}`); return r.status; }
     if (!quiet) {
-      addMsg("bot", b.reply || "(no reply)", `${b.mode === "admin" ? "shared admin credential" : "OBO"} · ${b.tokens || 0} tokens`);
+      const relaxed = $("relax").checked ? " · Model Armor relaxed" : "";
+      addMsg("bot", b.reply || "(no reply)", `${b.mode === "admin" ? "shared admin credential" : "OBO"} · ${b.tokens || 0} tokens${relaxed}`);
       (b.pending || []).forEach(renderPending);
       renderChecks(b.checks); renderTrace(b.trace);
     }
@@ -186,6 +206,15 @@
 
     const cfg = await fetch(`${C.agentUrl}/api/config`).then((r) => r.json()).catch(() => ({}));
     if (!cfg.unsafe_admin_mode_available) { $("admin-btn").disabled = true; $("admin-btn").title = "Disabled on this deployment"; }
+    if (cfg.model_armor_relax_available) {
+      $("relax-wrap").hidden = false;
+      $("relax").onchange = () => {
+        $("relax-wrap").classList.toggle("on", $("relax").checked);
+        alertSys($("relax").checked
+          ? "Model Armor relaxed: matches are logged and shown as flagged, but no longer blocked."
+          : "Model Armor enforcing again: matches are blocked before the agent sees them.");
+      };
+    }
     document.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => !b.disabled && setMode(b.dataset.mode)));
     document.querySelectorAll(".chip[data-p]").forEach((b) => (b.onclick = () => send(b.dataset.p)));
     $("burst").onclick = burst;

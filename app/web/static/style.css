@@ -48,6 +48,9 @@ button { font: inherit; cursor: pointer; }
 .seg button.on[data-mode="admin"] { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); font-weight: 600; }
 .seg button:disabled { opacity: .5; cursor: not-allowed; }
 .mode-note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.relax { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; cursor: pointer; }
+.relax input { margin-top: 2px; accent-color: var(--warn); }
+.relax.on span { color: var(--warn); }
 
 .messages { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
@@ -55,6 +58,7 @@ button { font: inherit; cursor: pointer; }
 .msg.bot { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
 .msg.sys { align-self: center; background: var(--warn-soft); color: var(--warn); font-size: 13px; max-width: 95%; }
 .msg.bot.admin { border-color: var(--bad); }
+.msg code { font-family: var(--mono); font-size: 13px; background: var(--card); padding: 0 4px; border-radius: 4px; }
 .msg .meta { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
 .pending { align-self: flex-start; border: 1px dashed var(--brand); border-radius: 12px; padding: 10px 14px; background: var(--card); }
 .pending .row { display: flex; gap: 8px; margin-top: 8px; }

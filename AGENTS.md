@@ -49,6 +49,7 @@ See the header of `deploy.sh` for the full list.
 | Chat returns `404 model not found` | `MODEL=gemini-2.5-flash ./deploy.sh PROJECT_ID` |
 | Docker errors | `USE_CLOUD_BUILD=true ./deploy.sh PROJECT_ID` builds with Cloud Build instead |
 | Chat returns `503 kill_switch` | `./scripts/kill-switch.sh off` |
+| Reply says "Model Armor blocked this message" | Expected for some attack prompts. To demo the admin-key anti-pattern unfiltered, the user can tick **Relax Model Armor** in the web app (one request at a time), or run `./scripts/model-armor-mode.sh monitor` for the whole service (`enforce` to switch back). Ask before changing it. |
 
 ## Working on the code
 

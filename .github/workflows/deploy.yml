@@ -13,7 +13,8 @@ permissions:
   id-token: write   # GitHub OIDC token -> Workload Identity Federation (no service account keys)
 jobs:
   deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    # Skips until scripts/setup-github-deployer.sh has been run and its repository variables added
+    if: ${{ vars.GCP_WIF_PROVIDER != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     environment: sandbox
     steps:

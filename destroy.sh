@@ -2,8 +2,8 @@
 # Remove everything deploy.sh created. Run this after the workshop to stop any charges.
 set -uo pipefail
 PROJECT_ID="${1:-$(gcloud config get-value project 2>/dev/null)}"
-REGION="${REGION:-australia-southeast1}"
-MODEL_ARMOR_LOCATION="${MODEL_ARMOR_LOCATION:-asia-southeast1}"
+REGION="${REGION:-us-central1}"
+MODEL_ARMOR_LOCATION="${MODEL_ARMOR_LOCATION:-us-central1}"
 echo "This deletes the Numbat demo from ${PROJECT_ID} (${REGION})."
 read -r -p "Type the project id to confirm: " c; [[ "$c" == "$PROJECT_ID" ]] || { echo "aborted"; exit 1; }
 gcloud config set project "$PROJECT_ID" >/dev/null 2>&1

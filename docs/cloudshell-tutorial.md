@@ -12,14 +12,19 @@ Click **Start**.
 
 ## Sign in
 
-This Cloud Shell session was opened from a link, so it may not be signed in yet. In the terminal, run:
+If you ticked **Trust repo** and clicked **Authorize**, you're already signed in. Check with:
+
+```bash
+gcloud auth list
+```
+
+No active account (you didn't trust the repo, so this is a temporary session)? Sign in:
 
 ```bash
 gcloud auth login --update-adc
 ```
 
 Open the link it prints, sign in, and paste the code back into the terminal.
-(Already signed in? `gcloud auth list` shows an active account; skip this step.)
 
 ## Choose your project
 

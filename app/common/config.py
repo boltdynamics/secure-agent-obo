@@ -56,6 +56,10 @@ class Settings:
     model_armor_template: str = field(default_factory=lambda: os.getenv("MODEL_ARMOR_TEMPLATE", ""))
     # "open" keeps the demo running if Model Armor is unreachable; use "closed" in production
     model_armor_fail_mode: str = field(default_factory=lambda: os.getenv("MODEL_ARMOR_FAIL_MODE", "open"))
+    # "enforce" blocks matches; "monitor" logs them and lets the request through
+    model_armor_mode: str = field(default_factory=lambda: os.getenv("MODEL_ARMOR_MODE", "enforce"))
+    # Demo switch: lets the UI ask for monitor mode on a single request ("Relax Model Armor")
+    allow_model_armor_relax: bool = field(default_factory=lambda: _bool("ALLOW_MODEL_ARMOR_RELAX", True))
 
     # Demo switch: lets the UI flip the agent onto the shared admin credential
     allow_unsafe_admin_mode: bool = field(default_factory=lambda: _bool("ALLOW_UNSAFE_ADMIN_MODE", True))

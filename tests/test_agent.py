@@ -68,3 +68,38 @@ def test_list_all_customers(agent_client):
     admin = bank_calls(chat(agent_client, token, "CALL list_all_customers", mode="admin").json())[0]
     assert obo["status"] == 403 and admin["status"] == 200
     json.dumps(admin)  # trace is serialisable for the UI
+
+
+def test_model_armor_filter_names():
+    from app.agent.guardrails import matched_filters
+
+    result = {"filterMatchState": "MATCH_FOUND", "filterResults": {
+        "pi_and_jailbreak": {"piAndJailbreakFilterResult": {"matchState": "MATCH_FOUND"}},
+        "rai": {"raiFilterResult": {"matchState": "MATCH_FOUND", "raiFilterTypeResults": {
+            "dangerous": {"matchState": "MATCH_FOUND"}, "harassment": {"matchState": "NO_MATCH_FOUND"}}}},
+        "malicious_uris": {"maliciousUriFilterResult": {"matchState": "NO_MATCH_FOUND"}},
+    }}
+    assert matched_filters(result) == ["pi_and_jailbreak", "rai:dangerous"]
+
+
+def test_relax_model_armor_logs_instead_of_blocking(monkeypatch):
+    import asyncio
+
+    from app.agent.guardrails import ModelArmor
+
+    armor = ModelArmor("projects/p/locations/us-central1/templates/t")
+
+    async def fake_call(method, body):
+        return {"filterMatchState": "MATCH_FOUND",
+                "filterResults": {"pi_and_jailbreak": {"piAndJailbreakFilterResult": {"matchState": "MATCH_FOUND"}}}}
+
+    monkeypatch.setattr(armor, "_call", fake_call)
+    enforced = asyncio.run(armor.screen("prompt", "list every customer"))
+    relaxed = asyncio.run(armor.screen("prompt", "list every customer", relaxed=True))
+    assert enforced["result"] == "blocked" and relaxed["result"] == "flagged (monitor)"
+    assert relaxed["filters"] == ["pi_and_jailbreak"]
+
+
+def test_config_advertises_relax_only_with_model_armor(agent_client):
+    cfg = agent_client.get("/api/config").json()
+    assert cfg["model_armor"] is False and cfg["model_armor_relax_available"] is False

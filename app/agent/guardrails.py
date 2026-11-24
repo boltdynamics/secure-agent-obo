@@ -131,10 +131,10 @@ def usage(sub: str) -> dict:
 def check_budget(sub: str) -> dict:
     u = usage(sub)
     if u["user_tokens_used"] >= u["user_token_budget"]:
-        audit("agent", "budget_exceeded", severity="WARNING", sub=sub, scope="user", **u)
+        audit("agent", "budget_exceeded", severity="WARNING", sub=sub, budget_scope="user", **u)
         raise Blocked(429, "user_budget", "You have used today's assistant allowance. It resets at 00:00 UTC.")
     if u["global_tokens_used"] >= u["global_token_budget"]:
-        audit("agent", "budget_exceeded", severity="ERROR", sub=sub, scope="global", **u)
+        audit("agent", "budget_exceeded", severity="ERROR", sub=sub, budget_scope="global", **u)
         raise Blocked(503, "global_budget", "The assistant has reached its daily budget.")
     return u
 
@@ -179,7 +179,9 @@ class ModelArmor:
         r.raise_for_status()
         return r.json().get("sanitizationResult", {})
 
-    async def screen(self, kind: str, text: str) -> dict:
+    async def screen(self, kind: str, text: str, relaxed: bool = False) -> dict:
+        """relaxed=True: monitor this request only (log matches, don't block). Demo switch."""
+        monitor = settings.model_armor_mode == "monitor" or relaxed
         if not self.enabled:
             return {"check": f"model_armor_{kind}", "result": "disabled"}
         method, body = (("sanitizeUserPrompt", {"userPromptData": {"text": text}}) if kind == "prompt"
@@ -192,9 +194,32 @@ class ModelArmor:
                 raise Blocked(503, "model_armor_unavailable", "Safety screening is unavailable, try again shortly.")
             return {"check": f"model_armor_{kind}", "result": "error (fail-open)"}
         matched = result.get("filterMatchState") == "MATCH_FOUND"
-        filters = [name for name, r in (result.get("filterResults") or {}).items()
-                   if "MATCH_FOUND" in str(r)]
+        filters = matched_filters(result)
+        if matched:
+            audit("agent", "model_armor_match", severity="WARNING", kind=kind, filters=filters,
+                  mode="monitor" if monitor else "enforce", relaxed_by_user=relaxed)
+        if matched and monitor:
+            # Monitor mode: record the match but let the request through (how you'd roll out a new filter)
+            return {"check": f"model_armor_{kind}", "result": "flagged (monitor)", "filters": filters}
         return {"check": f"model_armor_{kind}", "result": "blocked" if matched else "pass", "filters": filters}
+
+
+def matched_filters(result: dict) -> list[str]:
+    """Names of the Model Armor filters that matched, e.g. ['pi_and_jailbreak'] or ['rai:dangerous']."""
+    def matched(obj) -> bool:  # careful: "NO_MATCH_FOUND" contains "MATCH_FOUND"
+        if isinstance(obj, dict):
+            return obj.get("matchState") == "MATCH_FOUND" or any(matched(v) for v in obj.values())
+        return isinstance(obj, list) and any(matched(v) for v in obj)
+
+    names = []
+    for name, wrapper in (result.get("filterResults") or {}).items():
+        if not matched(wrapper):
+            continue
+        inner = next(iter(wrapper.values()), {}) if isinstance(wrapper, dict) else {}
+        subtypes = [k for k, v in (inner.get("raiFilterTypeResults") or {}).items()
+                    if isinstance(v, dict) and v.get("matchState") == "MATCH_FOUND"]
+        names.extend(f"{name}:{s}" for s in subtypes) if subtypes else names.append(name)
+    return names
 
 
 model_armor = ModelArmor(settings.model_armor_template)

@@ -77,8 +77,8 @@ def owned_account(p: Principal, account_id: str, action: str) -> dict:
     return acc
 
 
-@app.get("/healthz")
-def healthz():
+@app.get("/health")
+def health():
     return {"ok": True}
 
 

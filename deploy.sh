@@ -5,10 +5,12 @@
 #   ./deploy.sh my-project-id        # or name it
 #
 # Optional environment variables:
-#   REGION=australia-southeast1        Cloud Run, Firestore, Artifact Registry, BigQuery
+#   REGION=us-central1        Cloud Run, Firestore, Artifact Registry, BigQuery
 #   MODEL=gemini-3.5-flash             Gemini model on Vertex AI (global endpoint)
-#   MODEL_ARMOR_LOCATION=asia-southeast1   set to "off" to skip Model Armor
-#   ENABLE_UNSAFE_DEMO=true            give the agent the shared admin secret (for the demo only!)
+#   MODEL_ARMOR_LOCATION=us-central1   set to "off" to skip Model Armor
+#   MODEL_ARMOR_MODE=enforce           "monitor" logs Model Armor matches but lets requests through
+#   MODEL_ARMOR_PI_CONFIDENCE=medium-and-above   prompt-injection threshold: low-and-above | medium-and-above | high
+#   ENABLE_UNSAFE_DEMO=true            demo switches: the shared admin secret and the "Relax Model Armor" box
 #   BILLING_ACCOUNT=XXXXXX-XXXXXX-XXXXXX   create a billing budget wired to the kill switch
 #   BUDGET_AMOUNT=20                   budget amount in your billing account's currency
 #   RATE_LIMIT_PER_MINUTE=10  USER_DAILY_TOKEN_BUDGET=50000  GLOBAL_DAILY_TOKEN_BUDGET=2000000
@@ -18,9 +20,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 PROJECT_ID="${1:-${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}}"
-REGION="${REGION:-australia-southeast1}"
+REGION="${REGION:-us-central1}"
 MODEL="${MODEL:-gemini-3.5-flash}"
-MODEL_ARMOR_LOCATION="${MODEL_ARMOR_LOCATION:-asia-southeast1}"
+MODEL_ARMOR_LOCATION="${MODEL_ARMOR_LOCATION:-us-central1}"
+MODEL_ARMOR_MODE="${MODEL_ARMOR_MODE:-enforce}"
+MODEL_ARMOR_PI_CONFIDENCE="${MODEL_ARMOR_PI_CONFIDENCE:-medium-and-above}"
 ENABLE_UNSAFE_DEMO="${ENABLE_UNSAFE_DEMO:-true}"
 BUDGET_AMOUNT="${BUDGET_AMOUNT:-20}"
 RATE_LIMIT_PER_MINUTE="${RATE_LIMIT_PER_MINUTE:-10}"
@@ -54,7 +58,8 @@ if [[ -z "$PROJECT_ID" ]]; then
   [[ -n "$PROJECT_ID" ]] || die "No project. Run: ./deploy.sh <project-id>"
 fi
 for tool in gcloud bq openssl curl; do command -v "$tool" >/dev/null || die "$tool is missing (it is preinstalled in Cloud Shell)"; done
-gcloud config set project "$PROJECT_ID" >/dev/null 2>&1
+gcloud config set project "$PROJECT_ID" >/dev/null \
+  || die "Can't set project $PROJECT_ID. If the error above mentions invalid_grant, run: gcloud auth login --update-adc"
 if [[ "$(gcloud billing projects describe "$PROJECT_ID" --format='value(billingEnabled)' 2>/dev/null)" == "False" ]]; then
   die "Billing is not enabled on $PROJECT_ID. Link a billing account (or your workshop credits) first."
 fi
@@ -157,18 +162,37 @@ ARMOR_NAME=""
 if [[ "$MODEL_ARMOR_LOCATION" != "off" ]]; then
   bold "Model Armor template ($MODEL_ARMOR_LOCATION)"
   export CLOUDSDK_API_ENDPOINT_OVERRIDES_MODELARMOR="https://modelarmor.${MODEL_ARMOR_LOCATION}.rep.googleapis.com/"
+  # Limited-support regions (data-residency mode) reject the Malicious URI filter, so only request it elsewhere.
+  # https://docs.cloud.google.com/model-armor/feature-availability-by-region
+  URI_FILTER=(--malicious-uri-filter-settings-enforcement=enabled)
+  case "$MODEL_ARMOR_LOCATION" in
+    asia-*|australia-*|northamerica-*|southamerica-*|europe-west2)
+      URI_FILTER=(); echo "    (no Malicious URI filter: not supported in $MODEL_ARMOR_LOCATION)" ;;
+  esac
   if ! gcloud model-armor templates describe "$ARMOR_TEMPLATE" --location="$MODEL_ARMOR_LOCATION" >/dev/null 2>&1; then
+    # ${arr[@]+...} keeps an empty array from tripping `set -u` on macOS's bash 3.2
     gcloud model-armor templates create "$ARMOR_TEMPLATE" --location="$MODEL_ARMOR_LOCATION" \
       --rai-settings-filters='[{"filterType":"HATE_SPEECH","confidenceLevel":"MEDIUM_AND_ABOVE"},{"filterType":"HARASSMENT","confidenceLevel":"MEDIUM_AND_ABOVE"},{"filterType":"DANGEROUS","confidenceLevel":"MEDIUM_AND_ABOVE"},{"filterType":"SEXUALLY_EXPLICIT","confidenceLevel":"MEDIUM_AND_ABOVE"}]' \
       --pi-and-jailbreak-filter-settings-enforcement=enabled \
-      --pi-and-jailbreak-filter-settings-confidence-level=medium-and-above \
-      --malicious-uri-filter-settings-enforcement=enabled \
+      --pi-and-jailbreak-filter-settings-confidence-level="$MODEL_ARMOR_PI_CONFIDENCE" \
+      ${URI_FILTER[@]+"${URI_FILTER[@]}"} \
       --basic-config-filter-enforcement=enabled --quiet \
-      || echo "    ! Model Armor template not created. The agent will run without it (fail-open)."
+      || echo "    ! Model Armor template not created (older gcloud? try: gcloud components update)."
+  else
+    # Re-runs apply the current prompt-injection threshold to the existing template
+    gcloud model-armor templates update "$ARMOR_TEMPLATE" --location="$MODEL_ARMOR_LOCATION" \
+      --pi-and-jailbreak-filter-settings-enforcement=enabled \
+      --pi-and-jailbreak-filter-settings-confidence-level="$MODEL_ARMOR_PI_CONFIDENCE" --quiet >/dev/null \
+      || echo "    ! Could not update the Model Armor template; keeping its current settings."
+  fi
+  # Only wire the template into the agent if it really exists; otherwise run without Model Armor
+  if gcloud model-armor templates describe "$ARMOR_TEMPLATE" --location="$MODEL_ARMOR_LOCATION" >/dev/null 2>&1; then
+    ARMOR_NAME="projects/${PROJECT_ID}/locations/${MODEL_ARMOR_LOCATION}/templates/${ARMOR_TEMPLATE}"
+    ok "$ARMOR_NAME (mode: ${MODEL_ARMOR_MODE}, prompt injection: ${MODEL_ARMOR_PI_CONFIDENCE})"
+  else
+    echo "    ! Model Armor template missing. The agent will run WITHOUT Model Armor."
   fi
   unset CLOUDSDK_API_ENDPOINT_OVERRIDES_MODELARMOR
-  ARMOR_NAME="projects/${PROJECT_ID}/locations/${MODEL_ARMOR_LOCATION}/templates/${ARMOR_TEMPLATE}"
-  ok "$ARMOR_NAME"
 fi
 
 # ------------------------------------------------------------------ 6. Cloud Run
@@ -202,10 +226,10 @@ ok "only $(sa agent) can invoke the bank API"
 AGENT_SECRETS="AGENT_CLIENT_SECRET=numbat-agent-secret:latest"
 [[ "$ENABLE_UNSAFE_DEMO" == "true" ]] && AGENT_SECRETS+=",BACKOFFICE_CLIENT_SECRET=numbat-backoffice-secret:latest"
 AGENT_ENV="STORE=firestore,FIRESTORE_DATABASE=${DB},BANK_REQUIRES_IAM=true,MODEL=${MODEL}"
-AGENT_ENV+=",GOOGLE_GENAI_USE_VERTEXAI=TRUE,GOOGLE_CLOUD_LOCATION=global,ALLOW_UNSAFE_ADMIN_MODE=${ENABLE_UNSAFE_DEMO}"
+AGENT_ENV+=",GOOGLE_GENAI_USE_VERTEXAI=TRUE,GOOGLE_CLOUD_LOCATION=global,ALLOW_UNSAFE_ADMIN_MODE=${ENABLE_UNSAFE_DEMO},ALLOW_MODEL_ARMOR_RELAX=${ENABLE_UNSAFE_DEMO}"
 AGENT_ENV+=",RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE},USER_DAILY_TOKEN_BUDGET=${USER_DAILY_TOKEN_BUDGET}"
 AGENT_ENV+=",GLOBAL_DAILY_TOKEN_BUDGET=${GLOBAL_DAILY_TOKEN_BUDGET},BUDGET_PUSH_SA=$(sa budget-push)"
-[[ -n "$ARMOR_NAME" ]] && AGENT_ENV+=",MODEL_ARMOR_TEMPLATE=${ARMOR_NAME}"
+[[ -n "$ARMOR_NAME" ]] && AGENT_ENV+=",MODEL_ARMOR_TEMPLATE=${ARMOR_NAME},MODEL_ARMOR_MODE=${MODEL_ARMOR_MODE}"
 # --set-secrets replaces the full list, so turning the unsafe demo off really removes the admin secret
 deploy agent agent "$AGENT_ENV" --allow-unauthenticated --memory 1Gi --max-instances 5 --concurrency 20 \
   --timeout 120 --session-affinity --set-secrets "$AGENT_SECRETS"
@@ -223,7 +247,10 @@ if ! gcloud logging sinks describe numbat-audit >/dev/null 2>&1; then
     --log-filter="$FILTER" --use-partitioned-tables --quiet
 fi
 WRITER="$(gcloud logging sinks describe numbat-audit --format='value(writerIdentity)')"
-bq add-iam-policy-binding -d --member="$WRITER" --role=roles/bigquery.dataEditor "${PROJECT_ID}:${DATASET}" >/dev/null
+# SQL GRANT instead of `bq add-iam-policy-binding`, which fails with "requires allowlisting". GRANT is idempotent.
+bq --location="$REGION" query --use_legacy_sql=false --project_id="$PROJECT_ID" \
+  "GRANT \`roles/bigquery.dataEditor\` ON SCHEMA \`${PROJECT_ID}.${DATASET}\` TO '${WRITER}'" >/dev/null \
+  || die "Could not let the log sink write to ${DATASET}"
 ok "sink numbat-audit -> ${DATASET} (tables appear after the first audited request)"
 if ! gcloud logging metrics describe numbat_authz_denied >/dev/null 2>&1; then
   gcloud logging metrics create numbat_authz_denied --description="Bank API denied an agent request" \
@@ -258,11 +285,12 @@ fi
 
 # ------------------------------------------------------------------ 9. Smoke test
 bold "Smoke test"
+# Not /healthz: Cloud Run reserves top-level paths ending in "z" and answers them with a 404 from the Google front end
 for name in auth agent web; do
-  for _ in {1..10}; do curl -sf "$(url "$name")/healthz" >/dev/null && break; sleep 3; done
-  curl -sf "$(url "$name")/healthz" >/dev/null && ok "$name healthy" || echo "    ! $name not answering yet"
+  for _ in {1..10}; do curl -sf "$(url "$name")/health" >/dev/null && break; sleep 3; done
+  curl -sf "$(url "$name")/health" >/dev/null && ok "$name healthy" || echo "    ! $name not answering yet"
 done
-code=$(curl -s -o /dev/null -w '%{http_code}' "${BANK_URL}/healthz")
+code=$(curl -s -o /dev/null -w '%{http_code}' "${BANK_URL}/health")
 [[ "$code" == "403" ]] && ok "bank API refuses anonymous callers (HTTP 403)" || echo "    ! bank API returned HTTP $code"
 
 cat <<EOF

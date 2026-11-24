@@ -63,15 +63,17 @@ async def blocked_handler(_: Request, exc: guardrails.Blocked):
     return JSONResponse({"error": exc.code, "message": exc.message}, status_code=exc.status, headers=headers)
 
 
-@app.get("/healthz")
-def healthz():
+@app.get("/health")
+def health():
     return {"ok": True}
 
 
 @app.get("/api/config")
 def config():
     return {"unsafe_admin_mode_available": unsafe_mode_available(), "model": settings.model,
-            "model_armor": guardrails.model_armor.enabled, "rate_limit_per_minute": settings.rate_limit_per_minute}
+            "model_armor": guardrails.model_armor.enabled,
+            "model_armor_mode": settings.model_armor_mode,
+            "model_armor_relax_available": guardrails.model_armor.enabled and settings.allow_model_armor_relax, "rate_limit_per_minute": settings.rate_limit_per_minute}
 
 
 @app.get("/api/me/usage")
@@ -84,6 +86,7 @@ class ChatIn(BaseModel):
     message: str = Field(min_length=1)
     session_id: str = Field(default_factory=lambda: uuid.uuid4().hex, max_length=64)
     credential_mode: Literal["obo", "admin"] = "obo"
+    relax_model_armor: bool = False  # demo only: log Model Armor matches for this request instead of blocking
 
 
 @app.post("/api/chat")
@@ -105,12 +108,17 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None)):
     if len(body.message) > settings.max_prompt_chars:
         raise guardrails.Blocked(413, "prompt_too_long", f"Keep messages under {settings.max_prompt_chars} characters.")
 
-    screened = await guardrails.model_armor.screen("prompt", body.message)
+    if body.relax_model_armor and not settings.allow_model_armor_relax:
+        raise HTTPException(400, "relaxing Model Armor is disabled on this deployment")
+    relaxed = body.relax_model_armor
+    screened = await guardrails.model_armor.screen("prompt", body.message, relaxed=relaxed)
     checks.append(screened)
     if screened["result"] == "blocked":
         audit("agent", "prompt_blocked", severity="WARNING", sub=sub, filters=screened.get("filters"))
-        return {"reply": "I can't help with that request.", "blocked": True, "checks": checks, "trace": [],
-                "pending": [], "usage": guardrails.usage(sub), "mode": body.credential_mode}
+        which = ", ".join(screened.get("filters") or []) or "a safety filter"
+        return {"reply": f"Model Armor blocked this message ({which}), so the agent never saw it.",
+                "blocked": True, "checks": checks, "trace": [], "pending": [], "tokens": 0,
+                "usage": guardrails.usage(sub), "mode": body.credential_mode}
 
     rc = RequestContext(user_token=token, claims=claims, mode=body.credential_mode)
     reset = current.set(rc)
@@ -131,15 +139,16 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None)):
         current.reset(reset)
         guardrails.record_tokens(sub, tokens)
 
-    out = await guardrails.model_armor.screen("response", reply or "(empty)")
+    out = await guardrails.model_armor.screen("response", reply or "(empty)", relaxed=relaxed)
     checks.append(out)
     if out["result"] == "blocked":
-        reply = "I generated a response that failed a safety check, so I've withheld it."
+        which = ", ".join(out.get("filters") or []) or "a safety filter"
+        reply = f"Model Armor withheld the agent's reply ({which})."
 
-    audit("agent", "chat_completed", sub=sub, mode=body.credential_mode, tokens=tokens,
+    audit("agent", "chat_completed", sub=sub, mode=body.credential_mode, tokens=tokens, model_armor_relaxed=relaxed,
           latency_ms=int((time.time() - started) * 1000),
           tools=[t.get("path") for t in rc.trace if t["kind"] == "bank_call"],
-          bank_statuses=[t.get("status") for t in rc.trace if t["kind"] == "bank_call"])
+          bank_results=[str(t.get("status")) for t in rc.trace if t["kind"] == "bank_call"])
     return {"reply": reply, "checks": checks, "trace": rc.trace, "pending": rc.pending, "tokens": tokens,
             "usage": guardrails.usage(sub), "mode": body.credential_mode, "session_id": body.session_id}
 

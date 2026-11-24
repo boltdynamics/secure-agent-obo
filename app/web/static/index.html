@@ -36,6 +36,10 @@
           <button role="radio" aria-checked="false" data-mode="admin" id="admin-btn">Shared admin credential (unsafe)</button>
         </div>
         <p class="mode-note" id="mode-note">Every bank call carries a 5-minute token for <b>you</b>, with the agent recorded as the actor.</p>
+        <label class="relax" id="relax-wrap" hidden>
+          <input type="checkbox" id="relax">
+          <span><b>Relax Model Armor</b> (demo): log matches but let them through, to see what the agent would do</span>
+        </label>
       </div>
 
       <div class="messages" id="messages" aria-live="polite"></div>
