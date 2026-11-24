@@ -24,7 +24,7 @@ Everything needed is preinstalled in Cloud Shell (`gcloud`, `bq`, `docker`, `git
    `alice / alice-demo`, `bob / bob-demo`, `carol / carol-demo`.
 
 Options are environment variables, for example `REGION=us-central1 ./deploy.sh PROJECT_ID`,
-`MODEL=gemini-2.5-flash` if Gemini reports the model is not found, or `MODEL_ARMOR_LOCATION=off`.
+`MODEL=gemini-3.1-flash-lite` if Gemini reports the model is not found, or `MODEL_ARMOR_LOCATION=off`.
 See the header of `deploy.sh` for the full list.
 
 ## Rules
@@ -46,7 +46,7 @@ See the header of `deploy.sh` for the full list.
 | `Billing is not enabled` | Link a billing account or workshop credits to the project |
 | Deploy step retries, then fails on IAM | Wait a minute and re-run `./deploy.sh`; new service accounts take time to propagate |
 | `allUsers` / domain restricted sharing error | The project's organisation blocks public Cloud Run; use a personal project |
-| Chat returns `404 model not found` | `MODEL=gemini-2.5-flash ./deploy.sh PROJECT_ID` |
+| Chat returns `404 model not found` | `MODEL=gemini-3.1-flash-lite ./deploy.sh PROJECT_ID` |
 | Docker errors | `USE_CLOUD_BUILD=true ./deploy.sh PROJECT_ID` builds with Cloud Build instead |
 | Chat returns `503 kill_switch` | `./scripts/kill-switch.sh off` |
 | Reply says "Model Armor blocked this message" | Expected for some attack prompts. To demo the admin-key anti-pattern unfiltered, the user can tick **Relax Model Armor** in the web app (one request at a time), or run `./scripts/model-armor-mode.sh monitor` for the whole service (`enforce` to switch back). Ask before changing it. |
