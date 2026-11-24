@@ -6,7 +6,7 @@
 #
 # Optional environment variables:
 #   REGION=us-central1        Cloud Run, Firestore, Artifact Registry, BigQuery
-#   MODEL=gemini-3.5-flash             Gemini model on Vertex AI (global endpoint)
+#   MODEL=gemini-3.1-flash-lite        Gemini model on Vertex AI (global endpoint); lowest-cost Gemini
 #   MODEL_ARMOR_LOCATION=us-central1   set to "off" to skip Model Armor
 #   MODEL_ARMOR_MODE=enforce           "monitor" logs Model Armor matches but lets requests through
 #   MODEL_ARMOR_PI_CONFIDENCE=medium-and-above   prompt-injection threshold: low-and-above | medium-and-above | high
@@ -21,7 +21,7 @@ cd "$(dirname "$0")"
 
 PROJECT_ID="${1:-${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}}"
 REGION="${REGION:-us-central1}"
-MODEL="${MODEL:-gemini-3.5-flash}"
+MODEL="${MODEL:-gemini-3.1-flash-lite}"
 MODEL_ARMOR_LOCATION="${MODEL_ARMOR_LOCATION:-us-central1}"
 MODEL_ARMOR_MODE="${MODEL_ARMOR_MODE:-enforce}"
 MODEL_ARMOR_PI_CONFIDENCE="${MODEL_ARMOR_PI_CONFIDENCE:-medium-and-above}"

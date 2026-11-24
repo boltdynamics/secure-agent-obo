@@ -44,7 +44,7 @@ class Settings:
     project_id: str = field(default_factory=lambda: os.getenv("GOOGLE_CLOUD_PROJECT", ""))
 
     # Agent / model
-    model: str = field(default_factory=lambda: os.getenv("MODEL", "gemini-3.5-flash"))
+    model: str = field(default_factory=lambda: os.getenv("MODEL", "gemini-3.1-flash-lite"))
     max_output_tokens: int = field(default_factory=lambda: _int("MAX_OUTPUT_TOKENS", 1024))
     max_llm_calls: int = field(default_factory=lambda: _int("MAX_LLM_CALLS", 8))
     max_prompt_chars: int = field(default_factory=lambda: _int("MAX_PROMPT_CHARS", 2000))

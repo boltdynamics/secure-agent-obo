@@ -77,7 +77,7 @@ Takes roughly 6 to 8 minutes. It prints the web app URL at the end. Logins: `ali
 `bob / bob-demo`, `carol / carol-demo`.
 
 Options (environment variables): `REGION` (default `us-central1`), `MODEL` (default
-`gemini-3.5-flash`), `MODEL_ARMOR_LOCATION` (default `us-central1`, `off` to skip),
+`gemini-3.1-flash-lite`, the lowest-cost Gemini model), `MODEL_ARMOR_LOCATION` (default `us-central1`, `off` to skip),
 `ENABLE_UNSAFE_DEMO` (default `true`), `BILLING_ACCOUNT` + `BUDGET_AMOUNT` to create a real budget.
 
 Clean up afterwards:
