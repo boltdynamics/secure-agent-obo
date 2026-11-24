@@ -44,7 +44,18 @@ Either run it yourself:
 ./deploy.sh <walkthrough-project-id/>
 ```
 
-Or open **Antigravity** in the editor's left-hand bar and ask:
+Or use **Antigravity**. First let it use your credentials and project, in this terminal:
+
+```bash
+export PROJECT_ID=<walkthrough-project-id/>
+export AGY_ADC_AUTH=true
+export CLOUDSDK_CORE_PROJECT=$PROJECT_ID
+export GOOGLE_CLOUD_QUOTA_PROJECT=$PROJECT_ID
+gcloud auth login --update-adc
+```
+
+Answer `Y`, open the link, click **Continue** and **Allow**, then paste the verification code back into
+the terminal. Then open **Antigravity** in the editor's left-hand bar and ask:
 
 > Read AGENTS.md, then deploy this app to my Google Cloud project <walkthrough-project-id/>. Explain each
 > step before you run it.

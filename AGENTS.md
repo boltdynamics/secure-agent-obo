@@ -9,8 +9,10 @@ project.
 Everything needed is preinstalled in Cloud Shell (`gcloud`, `bq`, `docker`, `git`, `openssl`, `curl`).
 **Do not install Terraform, Python packages or anything else to deploy.**
 
-1. Check the user is signed in: `gcloud auth list`. If no account is active, ask the user to run
-   `gcloud auth login --update-adc` themselves in the terminal (it needs a browser sign-in).
+1. Check the user is signed in: `gcloud auth list`. If no account is active, or calls fail because
+   Application Default Credentials are missing, ask the user to run `gcloud auth login --update-adc`
+   themselves in the Cloud Shell terminal (it needs a browser sign-in and a verification code). Never ask
+   the user to paste the verification code into the chat.
 2. Use the project ID the user gives you in their prompt, and always pass it explicitly
    (`./deploy.sh PROJECT_ID`). Don't rely on `gcloud config get-value project`: your shell may not share
    the Cloud Shell terminal's gcloud settings, so it can show `(unset)` even when the user has set it.
