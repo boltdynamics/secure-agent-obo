@@ -27,6 +27,10 @@ Everything needed is preinstalled in Cloud Shell (`gcloud`, `bq`, `docker`, `git
    ./deploy.sh PROJECT_ID
    ```
 
+   The image is built with Cloud Build by default, for every deploy and redeploy. Never set
+   `USE_CLOUD_BUILD=false`: the local Docker build in Cloud Shell fails on pushing the image to
+   Artifact Registry.
+
    It takes about 6 to 8 minutes and is safe to re-run. It prints the web app URL at the end.
 4. Give the user the **Web app** URL and the demo logins:
    `alice / alice-demo`, `bob / bob-demo`, `carol / carol-demo`.
@@ -55,8 +59,8 @@ See the header of `deploy.sh` for the full list.
 | Deploy step retries, then fails on IAM | Wait a minute and re-run `./deploy.sh`; new service accounts take time to propagate |
 | `allUsers` / domain restricted sharing error | The project's organisation blocks public Cloud Run; use a personal project |
 | Chat returns `404 model not found` | `MODEL=gemini-3.5-flash ./deploy.sh PROJECT_ID` |
-| Docker errors | `USE_CLOUD_BUILD=true ./deploy.sh PROJECT_ID` builds with Cloud Build instead |
-| Chat returns `503 kill_switch` | `./scripts/kill-switch.sh off` |
+| Docker errors | `USE_CLOUD_BUILD` was set to `false`; unset it (Cloud Build is the default) and re-run `./deploy.sh PROJECT_ID` |
+| Chat returns `503 kill_switch` | `./scripts/kill-switch.sh off` (also resets today's token usage for everyone) |
 | Reply says "Model Armor blocked this message" | Expected for some attack prompts. To demo the admin-key anti-pattern unfiltered, the user can tick **Relax Model Armor** in the web app (one request at a time), or run `./scripts/model-armor-mode.sh monitor` for the whole service (`enforce` to switch back). Ask before changing it. |
 
 ## Working on the code

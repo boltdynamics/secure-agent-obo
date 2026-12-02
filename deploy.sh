@@ -11,6 +11,7 @@
 #   MODEL_ARMOR_MODE=enforce           "monitor" logs Model Armor matches but lets requests through
 #   MODEL_ARMOR_PI_CONFIDENCE=medium-and-above   prompt-injection threshold: low-and-above | medium-and-above | high
 #   ENABLE_UNSAFE_DEMO=true            demo switches: the shared admin secret and the "Relax Model Armor" box
+#   USE_CLOUD_BUILD=true               build the image with Cloud Build (default); "false" builds with local Docker
 #   BILLING_ACCOUNT=XXXXXX-XXXXXX-XXXXXX   create a billing budget wired to the kill switch
 #   BUDGET_AMOUNT=20                   budget amount in your billing account's currency
 #   RATE_LIMIT_PER_MINUTE=10  USER_DAILY_TOKEN_BUDGET=50000  GLOBAL_DAILY_TOKEN_BUDGET=2000000
@@ -93,7 +94,7 @@ if ! gcloud artifacts repositories describe "$REPO" --location "$REGION" >/dev/n
   gcloud artifacts repositories create "$REPO" --repository-format=docker --location "$REGION" \
     --description="Numbat Bank workshop images" --quiet
 fi
-if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 && [[ "${USE_CLOUD_BUILD:-false}" != "true" ]]; then
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 && [[ "${USE_CLOUD_BUILD:-true}" == "false" ]]; then
   gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet >/dev/null 2>&1
   docker build --platform linux/amd64 -t "$IMAGE" .
   docker push "$IMAGE"
